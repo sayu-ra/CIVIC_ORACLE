@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CIVIC ORACLE v2.0 — Smart City Sentinel Ecosystem</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg-void:#04070f;--bg-base:#080c14;--bg-panel:#0c1220;--bg-surface:#101828;--bg-elevated:#162035;
+  --cyan:#00d4ff;--cyan-dim:#0099bb;--red:#ff3344;--red-dim:#aa2233;
+  --amber:#ffaa00;--amber-dim:#cc8800;--green:#00ff88;--green-dim:#00cc66;
+  --purple:#9b59b6;--white:#e8edf5;--dim:#6b7a8d;
+  --border:#1a2840;--border-bright:#2a4060;
+  --font-mono:'Share Tech Mono',monospace;
+  --font-ui:'Rajdhani',sans-serif;
+  --font-head:'Orbitron',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg-void);color:var(--white);font-family:var(--font-ui);position:relative}
+/* scanlines */
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,212,255,0.012) 2px,rgba(0,212,255,0.012) 4px);pointer-events:none;z-index:9998}
+/* grid bg */
+body::after{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.025) 1px,transparent 1px);background-size:50px 50px;pointer-events:none;z-index:0}
+
+/* ═══════════════ HEADER ═══════════════ */
+#header{position:fixed;top:0;left:0;right:0;height:54px;background:var(--bg-panel);border-bottom:1px solid var(--border-bright);display:flex;align-items:center;padding:0 20px;z-index:1000;gap:16px}
+.logo{font-family:var(--font-head);font-size:17px;font-weight:900;color:var(--cyan);letter-spacing:3px;text-shadow:0 0 25px rgba(0,212,255,0.55);white-space:nowrap}
+.logo em{color:var(--amber);font-style:normal}
+.logo-sub{font-family:var(--font-mono);font-size:9px;color:var(--dim);letter-spacing:2px;margin-left:4px;align-self:flex-end;margin-bottom:4px}
+.h-sep{width:1px;height:28px;background:var(--border-bright)}
+.header-status{display:flex;gap:10px;margin-left:auto;align-items:center}
+.hpill{font-family:var(--font-mono);font-size:10px;padding:3px 10px;border-radius:2px;border:1px solid;white-space:nowrap}
+.hpill.live{color:var(--green);border-color:var(--green);background:rgba(0,255,136,0.07);animation:pulse-g 2s infinite}
+.hpill.credits{color:var(--amber);border-color:var(--amber);background:rgba(255,170,0,0.07)}
+.hpill.alerts{color:var(--red);border-color:var(--red);background:rgba(255,51,68,0.07)}
+@keyframes pulse-g{0%,100%{box-shadow:0 0 4px rgba(0,255,136,0.3)}50%{box-shadow:0 0 14px rgba(0,255,136,0.7)}}
+#sysclock{font-family:var(--font-mono);font-size:12px;color:var(--cyan);text-shadow:0 0 10px rgba(0,212,255,0.4);letter-spacing:1px}
+
+/* ═══════════════ NAV ═══════════════ */
+#nav{position:fixed;top:54px;left:0;width:196px;height:calc(100vh - 54px - 28px);background:var(--bg-panel);border-right:1px solid var(--border);z-index:900;padding:14px 0;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.nav-section{font-family:var(--font-mono);font-size:9px;color:var(--dim);letter-spacing:2px;padding:12px 18px 4px;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 18px;cursor:pointer;font-family:var(--font-ui);font-size:13px;font-weight:500;color:var(--dim);border-left:3px solid transparent;transition:all .18s;letter-spacing:.5px;user-select:none}
+.nav-item:hover{color:var(--white);background:rgba(0,212,255,0.04)}
+.nav-item.active{color:var(--cyan);border-left-color:var(--cyan);background:rgba(0,212,255,0.07);text-shadow:0 0 10px rgba(0,212,255,0.3)}
+.nav-icon{font-size:15px;min-width:20px;text-align:center}
+.nbadge{margin-left:auto;background:var(--red);color:#fff;border-radius:10px;font-size:9px;padding:1px 5px;font-family:var(--font-mono);animation:badgep 1.4s infinite}
+@keyframes badgep{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ═══════════════ MAIN ═══════════════ */
+#main{position:fixed;top:54px;left:196px;right:0;bottom:28px;overflow-y:auto;overflow-x:hidden;z-index:500;scrollbar-width:thin;scrollbar-color:var(--border-bright) transparent}
+#main::-webkit-scrollbar{width:5px}
+#main::-webkit-scrollbar-thumb{background:var(--border-bright);border-radius:3px}
+
+/* ═══════════════ TICKER ═══════════════ */
+#ticker{position:fixed;bottom:0;left:196px;right:0;height:28px;background:rgba(0,212,255,0.06);border-top:1px solid var(--border-bright);z-index:800;display:flex;align-items:center;overflow:hidden}
+.tick-label{font-family:var(--font-mono);font-size:9px;background:var(--cyan);color:var(--bg-void);padding:0 10px;height:100%;display:flex;align-items:center;white-space:nowrap;letter-spacing:2px;font-weight:700;flex-shrink:0}
+.tick-scroll{flex:1;overflow:hidden;height:100%;position:relative}
+.tick-inner{display:flex;align-items:center;height:100%;white-space:nowrap;font-family:var(--font-mono);font-size:10px;color:var(--white);animation:tickmove 80s linear infinite}
+@keyframes tickmove{0%{transform:translateX(100%)}100%{transform:translateX(-200%)}}
+.tick-sep{color:var(--cyan);margin:0 18px;opacity:.6}
+
+/* ═══════════════ PAGES ═══════════════ */
+.page{display:none;padding:18px 18px 18px;animation:pagein .2s ease}
+.page.active{display:block}
+@keyframes pagein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+/* ═══════════════ PAGE HEADER ═══════════════ */
+.ph{display:flex;align-items:flex-start;gap:12px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--border)}
+.ph-title{font-family:var(--font-head);font-size:18px;color:var(--cyan);letter-spacing:2px}
+.ph-sub{font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-top:3px;letter-spacing:1px}
+
+/* ═══════════════ PANELS ═══════════════ */
+.panel{background:var(--bg-panel);border:1px solid var(--border);border-radius:3px;overflow:hidden;position:relative;margin-bottom:14px}
+.panel::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--cyan),transparent)}
+.panel.red::before{background:linear-gradient(90deg,var(--red),transparent)}
+.panel.amber::before{background:linear-gradient(90deg,var(--amber),transparent)}
+.panel.green::before{background:linear-gradient(90deg,var(--green),transparent)}
+.panel.purple::before{background:linear-gradient(90deg,var(--purple),transparent)}
+.phead{padding:9px 14px;border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:10px;color:var(--dim);letter-spacing:1px;display:flex;align-items:center;gap:8px}
+.pdot{width:6px;height:6px;border-radius:50%;background:var(--cyan);animation:dotb 2s infinite;flex-shrink:0}
+.pdot.red{background:var(--red)}.pdot.amber{background:var(--amber)}.pdot.green{background:var(--green)}
+@keyframes dotb{0%,100%{opacity:1}50%{opacity:.25}}
+.pbody{padding:14px}
+
+/* ═══════════════ STAT GRID ═══════════════ */
+.statrow{display:grid;gap:12px;margin-bottom:14px}
+.statrow-4{grid-template-columns:repeat(4,1fr)}
+.statrow-3{grid-template-columns:repeat(3,1fr)}
+.sc{background:var(--bg-panel);border:1px solid var(--border);border-radius:3px;padding:12px 14px;position:relative;overflow:hidden}
+.sc::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px}
+.sc.c::after{background:var(--cyan)}.sc.r::after{background:var(--red)}.sc.a::after{background:var(--amber)}.sc.g::after{background:var(--green)}
+.sc-label{font-family:var(--font-mono);font-size:9px;color:var(--dim);letter-spacing:1px;margin-bottom:5px;text-transform:uppercase}
+.sc-val{font-family:var(--font-head);font-size:26px;font-weight:700;line-height:1}
+.sc-val.c{color:var(--cyan);text-shadow:0 0 18px rgba(0,212,255,.4)}
+.sc-val.r{color:var(--red);text-shadow:0 0 18px rgba(255,51,68,.4)}
+.sc-val.a{color:var(--amber);text-shadow:0 0 18px rgba(255,170,0,.4)}
+.sc-val.g{color:var(--green);text-shadow:0 0 18px rgba(0,255,136,.4)}
+.sc-delta{font-family:var(--font-mono);font-size:9px;color:var(--dim);margin-top:3px}
+
+/* ═══════════════ MAP ═══════════════ */
+#mapbox{width:100%;height:calc(100vh - 54px - 28px - 108px - 50px);min-height:380px;position:relative}
+#map{width:100%;height:100%}
+.leaflet-container{background:#060a12 !important}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg-panel) !important;color:var(--white) !important;border:1px solid var(--border) !important;box-shadow:0 0 20px rgba(0,0,0,.6) !important;border-radius:3px !important}
+.leaflet-popup-content{margin:0 !important;font-family:var(--font-mono);font-size:11px}
+.map-ctrl{position:absolute;top:10px;right:10px;z-index:500;display:flex;flex-direction:column;gap:6px}
+.mapbtn{background:var(--bg-panel);border:1px solid var(--border-bright);color:var(--dim);padding:5px 11px;font-family:var(--font-mono);font-size:10px;cursor:pointer;border-radius:2px;letter-spacing:1px;transition:all .18s;white-space:nowrap}
+.mapbtn:hover{border-color:var(--cyan);color:var(--cyan)}
+.mapbtn.on{border-color:var(--amber);color:var(--amber);background:rgba(255,170,0,.08)}
+.map-legend{position:absolute;bottom:10px;left:10px;z-index:500;background:rgba(8,12,20,.85);border:1px solid var(--border);padding:8px 12px;border-radius:3px;font-family:var(--font-mono);font-size:9px;color:var(--dim)}
+.leg-row{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.leg-dot{width:8px;height:8px;border-radius:50%}
+.leg-sq{width:8px;height:8px;border-radius:1px;transform:rotate(45deg)}
+
+/* ═══════════════ THREAT LOG ═══════════════ */
+.threat-log{max-height:360px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border-bright) transparent}
+.ti{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);animation:slidein .25s ease}
+@keyframes slidein{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+.ti:last-child{border-bottom:none}
+.ttype{font-size:9px;padding:2px 6px;border-radius:2px;white-space:nowrap;font-weight:700;letter-spacing:.5px;flex-shrink:0}
+.ttype.gunshot{background:rgba(255,51,68,.2);color:var(--red);border:1px solid var(--red)}
+.ttype.explosion{background:rgba(255,170,0,.2);color:var(--amber);border:1px solid var(--amber)}
+.ttype.scream{background:rgba(155,89,182,.2);color:var(--purple);border:1px solid var(--purple)}
+.ttype.vehicle{background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid var(--cyan)}
+.td{flex:1;font-family:var(--font-mono);font-size:11px}
+.td-loc{color:var(--white);margin-bottom:2px}
+.td-meta{color:var(--dim);font-size:9px}
+.tc{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-family:var(--font-mono);font-size:9px;color:var(--dim)}
+.cbar{width:55px;height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.cfill{height:100%;border-radius:2px}
+.cfill.hi{background:var(--green)}.cfill.md{background:var(--amber)}.cfill.lo{background:var(--red)}
+
+/* ═══════════════ CHARTS ═══════════════ */
+.chart-wrap{position:relative;height:200px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+
+/* ═══════════════ VOTING ═══════════════ */
+.credit-bar{display:flex;align-items:stretch;gap:18px;padding:16px;background:rgba(255,170,0,.05);border:1px solid rgba(255,170,0,.25);border-radius:3px;margin-bottom:18px}
+.credit-main{display:flex;flex-direction:column;justify-content:center}
+.credit-lbl{font-family:var(--font-mono);font-size:9px;color:var(--dim);letter-spacing:2px;margin-bottom:4px}
+.credit-val{font-family:var(--font-head);font-size:34px;color:var(--amber);text-shadow:0 0 20px rgba(255,170,0,.45)}
+.credit-mid{flex:1;display:flex;flex-direction:column;justify-content:center}
+.fbar-wrap{margin-bottom:4px}
+.fbar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin-top:4px}
+.fbar-fill{height:100%;background:linear-gradient(90deg,var(--amber),var(--red));border-radius:3px;transition:width .4s}
+.qv-formula{font-family:var(--font-mono);font-size:10px;color:var(--cyan);text-align:right;display:flex;flex-direction:column;gap:2px;justify-content:center}
+.qv-formula span{color:var(--dim)}
+.projcard{background:var(--bg-panel);border:1px solid var(--border);border-radius:3px;padding:14px;margin-bottom:10px;transition:border-color .18s}
+.projcard:hover{border-color:var(--border-bright)}
+.proj-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.proj-name{font-family:var(--font-ui);font-size:15px;font-weight:600;color:var(--white);margin-bottom:3px}
+.proj-desc{font-family:var(--font-mono);font-size:10px;color:var(--dim);line-height:1.5}
+.proj-stats{font-family:var(--font-mono);font-size:10px;text-align:right;white-space:nowrap;margin-left:14px;flex-shrink:0}
+.pfbar-wrap{margin-bottom:10px}
+.pfbar-lbl{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:9px;color:var(--dim);margin-bottom:3px}
+.pfbar{height:7px;background:var(--border);border-radius:3px;overflow:hidden}
+.pfbar-fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));border-radius:3px;transition:width .5s;position:relative;overflow:hidden}
+.pfbar-fill::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.25));animation:shimmer 2.5s infinite}
+@keyframes shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.vote-row{display:flex;align-items:center;gap:10px}
+.vbtn{width:28px;height:28px;background:var(--bg-surface);border:1px solid var(--border-bright);color:var(--white);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:2px;transition:all .15s;font-family:var(--font-mono)}
+.vbtn:hover{background:var(--border-bright);color:var(--cyan)}
+.vcnt{font-family:var(--font-head);font-size:17px;color:var(--cyan);min-width:28px;text-align:center}
+.vcost{font-family:var(--font-mono);font-size:10px;color:var(--amber);margin-left:auto}
+.vsubmit{background:linear-gradient(135deg,rgba(0,212,255,.18),rgba(0,212,255,.08));border:1px solid var(--cyan);color:var(--cyan);padding:5px 14px;font-family:var(--font-mono);font-size:10px;cursor:pointer;border-radius:2px;letter-spacing:1px;transition:all .18s}
+.vsubmit:hover{background:rgba(0,212,255,.28)}
+.vsubmit:disabled{border-color:var(--border);color:var(--dim);cursor:not-allowed;background:none}
+
+/* ═══════════════ HELP ═══════════════ */
+.help-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.hcontact{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:11px}
+.hcontact:last-child{border-bottom:none}
+.hcnum{color:var(--amber)}
+.evac{display:flex;align-items:center;gap:8px;padding:7px 10px;background:rgba(255,170,0,.04);border:1px solid rgba(255,170,0,.2);border-radius:2px;margin-bottom:6px;font-family:var(--font-mono);font-size:10px;color:var(--amber)}
+
+/* ═══════════════ INTEL VERIFICATION ═══════════════ */
+.dossier-item{background:var(--bg-surface);border:1px solid var(--border);border-radius:3px;padding:12px;margin-bottom:8px;position:relative;overflow:hidden;transition:border-color .3s}
+.dossier-item.unverified{border-left:3px solid var(--amber)}
+.dossier-item.confirmed{border-left:3px solid var(--red);background:rgba(255,51,68,.04)}
+.dossier-item.escalated{border-left:3px solid var(--green);background:rgba(0,255,136,.03)}
+.dossier-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.dossier-type{font-family:var(--font-mono);font-size:10px;padding:2px 8px;border-radius:2px;letter-spacing:1px;font-weight:700}
+.dossier-type.unverified{background:rgba(255,170,0,.15);color:var(--amber);border:1px solid var(--amber)}
+.dossier-type.confirmed{background:rgba(255,51,68,.15);color:var(--red);border:1px solid var(--red);animation:pulse-threat 1.5s infinite}
+.dossier-type.escalated{background:rgba(0,255,136,.12);color:var(--green);border:1px solid var(--green)}
+@keyframes pulse-threat{0%,100%{box-shadow:0 0 4px rgba(255,51,68,.3)}50%{box-shadow:0 0 14px rgba(255,51,68,.7)}}
+.dossier-meta{font-family:var(--font-mono);font-size:10px;color:var(--dim);line-height:1.8}
+.dossier-meta span{color:var(--white)}
+.linked-nodes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.linked-node{font-family:var(--font-mono);font-size:9px;padding:3px 8px;border-radius:2px;border:1px solid var(--border-bright);color:var(--dim);display:flex;align-items:center;gap:4px;transition:all .25s}
+.linked-node.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,.06);animation:nodeIn .3s ease}
+@keyframes nodeIn{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+.verify-progress{display:flex;align-items:center;gap:8px;margin-top:10px}
+.vp-bar{flex:1;height:5px;background:var(--border);border-radius:3px;overflow:hidden}
+.vp-fill{height:100%;border-radius:3px;transition:width .5s ease;background:linear-gradient(90deg,var(--amber),var(--red))}
+.vp-fill.complete{background:linear-gradient(90deg,var(--green),var(--cyan))}
+.vp-label{font-family:var(--font-mono);font-size:9px;color:var(--dim);white-space:nowrap}
+.escalate-btn{width:100%;padding:8px;margin-top:10px;background:rgba(255,51,68,.08);border:1px solid var(--red);color:var(--red);font-family:var(--font-mono);font-size:10px;cursor:pointer;border-radius:2px;letter-spacing:1px;transition:all .2s;opacity:.4;pointer-events:none}
+.escalate-btn.unlocked{opacity:1;pointer-events:auto;animation:pulse-threat 1.5s infinite}
+.escalate-btn.unlocked:hover{background:rgba(255,51,68,.2);box-shadow:0 0 20px rgba(255,51,68,.3)}
+.escalate-btn.done{background:rgba(0,255,136,.08);border-color:var(--green);color:var(--green);animation:none;pointer-events:none}
+.dossier-empty{font-family:var(--font-mono);font-size:11px;color:var(--dim);text-align:center;padding:30px 0;line-height:2}
+
+/* ═══════════════ GEOFENCING ═══════════════ */
+.geo-tool-bar{display:flex;gap:8px;margin-bottom:12px}
+.geo-btn{flex:1;padding:10px 8px;background:var(--bg-surface);border:1px solid var(--border-bright);color:var(--dim);font-family:var(--font-mono);font-size:10px;cursor:pointer;border-radius:2px;letter-spacing:.5px;transition:all .18s;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
+.geo-btn:hover{border-color:var(--amber);color:var(--amber)}
+.geo-btn.active{border-color:var(--amber);color:var(--amber);background:rgba(255,170,0,.08);box-shadow:0 0 12px rgba(255,170,0,.15)}
+.geo-btn .geo-icon{font-size:20px}
+.geo-log{max-height:180px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border-bright) transparent}
+.geo-entry{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:10px}
+.geo-entry:last-child{border-bottom:none}
+.geo-tag{font-size:8px;padding:2px 6px;border-radius:2px;white-space:nowrap;letter-spacing:.5px;border:1px solid}
+.geo-tag.shelter{background:rgba(255,170,0,.12);color:var(--amber);border-color:var(--amber)}
+.geo-tag.reroute{background:rgba(0,212,255,.1);color:var(--cyan);border-color:var(--cyan)}
+.geo-tag.evacuate{background:rgba(255,51,68,.12);color:var(--red);border-color:var(--red)}
+.geo-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.geo-stat{background:var(--bg-surface);border:1px solid var(--border);border-radius:3px;padding:8px 10px;text-align:center}
+.geo-stat-val{font-family:var(--font-head);font-size:18px;font-weight:700}
+.geo-stat-lbl{font-family:var(--font-mono);font-size:8px;color:var(--dim);letter-spacing:1px;margin-top:2px}
+
+/* Broadcast modal */
+#broadcast-modal{display:none;position:fixed;inset:0;z-index:9992;background:rgba(0,0,0,.6);align-items:center;justify-content:center}
+#broadcast-modal.show{display:flex}
+.bm-box{background:var(--bg-panel);border:2px solid var(--amber);border-radius:4px;padding:22px;min-width:380px;max-width:440px;box-shadow:0 0 50px rgba(255,170,0,.25)}
+.bm-title{font-family:var(--font-head);font-size:14px;color:var(--amber);letter-spacing:2px;margin-bottom:14px}
+.bm-info{font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-bottom:14px;line-height:1.8}
+.bm-info span{color:var(--white)}
+.bm-options{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.bm-opt{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-surface);border:1px solid var(--border-bright);border-radius:2px;cursor:pointer;transition:all .18s;font-family:var(--font-mono);font-size:11px;color:var(--dim)}
+.bm-opt:hover{border-color:var(--amber);color:var(--amber)}
+.bm-opt.selected{border-color:var(--amber);color:var(--amber);background:rgba(255,170,0,.08)}
+.bm-opt .bm-icon{font-size:18px}
+.bm-actions{display:flex;gap:10px}
+.bm-send{flex:1;padding:9px;background:linear-gradient(135deg,rgba(255,170,0,.18),rgba(255,170,0,.08));border:1px solid var(--amber);color:var(--amber);font-family:var(--font-mono);font-size:11px;cursor:pointer;border-radius:2px;letter-spacing:1px;transition:all .18s}
+.bm-send:hover{background:rgba(255,170,0,.28)}
+.bm-cancel{padding:9px 18px;background:none;border:1px solid var(--border-bright);color:var(--dim);font-family:var(--font-mono);font-size:11px;cursor:pointer;border-radius:2px;letter-spacing:1px;transition:all .18s}
+.bm-cancel:hover{border-color:var(--white);color:var(--white)}
+
+/* ═══════════════ NEWS ═══════════════ */
+.nitem{padding:13px 0;border-bottom:1px solid var(--border);display:flex;gap:10px}
+.nitem:last-child{border-bottom:none}
+.ntag{font-family:var(--font-mono);font-size:8px;padding:2px 6px;border-radius:2px;white-space:nowrap;align-self:flex-start;margin-top:2px;letter-spacing:.5px}
+.ntag.alert{background:rgba(255,51,68,.18);color:var(--red);border:1px solid var(--red)}
+.ntag.info{background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid var(--cyan)}
+.ntag.weather{background:rgba(0,255,136,.08);color:var(--green);border:1px solid var(--green)}
+.ntag.civic{background:rgba(255,170,0,.1);color:var(--amber);border:1px solid var(--amber)}
+.nh{font-family:var(--font-ui);font-size:14px;font-weight:600;color:var(--white);margin-bottom:3px}
+.nb{font-family:var(--font-mono);font-size:10px;color:var(--dim);line-height:1.6}
+.nt{font-family:var(--font-mono);font-size:9px;color:var(--border-bright);margin-top:5px}
+
+/* ═══════════════ ALERT OVERLAY ═══════════════ */
+#alert-overlay{display:none;position:fixed;inset:0;z-index:9990;border:3px solid var(--red);animation:aflash .5s infinite alternate;pointer-events:none}
+#alert-overlay.show{display:block}
+@keyframes aflash{from{background:rgba(255,0,0,.04);border-color:rgba(255,51,68,.4)}to{background:rgba(255,0,0,.12);border-color:var(--red);box-shadow:inset 0 0 80px rgba(255,51,68,.15)}}
+#alert-banner{display:none;position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:9995;background:var(--bg-void);border:2px solid var(--red);border-radius:4px;padding:18px 22px;box-shadow:0 0 50px rgba(255,51,68,.55),0 0 100px rgba(255,51,68,.2);min-width:420px;max-width:600px}
+#alert-banner.show{display:block}
+.a-title{font-family:var(--font-head);font-size:15px;color:var(--red);letter-spacing:2px;margin-bottom:10px;animation:tflash .5s infinite alternate}
+@keyframes tflash{from{opacity:1}to{opacity:.55}}
+.a-body{font-family:var(--font-mono);font-size:11px;line-height:2;color:var(--white)}
+.a-row{display:grid;grid-template-columns:120px 1fr;gap:4px}
+.a-key{color:var(--dim)}
+.a-close{margin-top:14px;background:var(--red);color:var(--bg-void);border:none;padding:7px 0;font-family:var(--font-mono);font-size:11px;cursor:pointer;letter-spacing:2px;width:100%;font-weight:700;border-radius:2px;transition:background .18s}
+.a-close:hover{background:#ff6677}
+
+/* ═══════════════ TOGGLE ═══════════════ */
+.tog-wrap{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
+.tog{width:34px;height:17px;background:var(--border);border-radius:8px;position:relative;transition:background .2s;flex-shrink:0}
+.tog.on{background:rgba(0,212,255,.35)}
+.tog::after{content:'';position:absolute;top:3px;left:3px;width:11px;height:11px;border-radius:50%;background:var(--dim);transition:all .2s}
+.tog.on::after{transform:translateX(17px);background:var(--cyan)}
+.tog-lbl{font-family:var(--font-mono);font-size:9px;color:var(--dim);letter-spacing:1px}
+
+/* ═══════════════ TOAST ═══════════════ */
+.toast{position:fixed;bottom:36px;right:16px;background:var(--bg-panel);border:1px solid var(--green);color:var(--green);font-family:var(--font-mono);font-size:11px;padding:9px 14px;border-radius:3px;z-index:9999;animation:tin .25s ease,tout .3s ease 2.7s forwards;box-shadow:0 0 20px rgba(0,255,136,.3);max-width:380px}
+@keyframes tin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes tout{to{opacity:0;transform:translateY(14px)}}
+
+/* ═══════════════ SCROLLBARS ═══════════════ */
+.threat-log::-webkit-scrollbar,.panel-scroll::-webkit-scrollbar{width:4px}
+.threat-log::-webkit-scrollbar-thumb,.panel-scroll::-webkit-scrollbar-thumb{background:var(--border-bright);border-radius:2px}
+
+/* ═══════════════ MISC ═══════════════ */
+.sep{width:1px;height:100%;background:var(--border-bright);align-self:stretch}
+.drone-lbl{font-family:var(--font-mono);font-size:9px;color:var(--dim)}
+.acc-item{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:10px}
+.acc-item:last-child{border-bottom:none}
+.acc-sev{font-size:8px;padding:2px 6px;border-radius:2px;white-space:nowrap;border:1px solid;flex-shrink:0}
+/* ═══════════════ LOGIN PORTAL ═══════════════ */
+#login-portal{position:fixed;inset:0;z-index:10000;background:var(--bg-void);display:flex;align-items:center;justify-content:center}
+.login-box{background:var(--bg-panel);border:1px solid var(--cyan);border-radius:4px;padding:30px 40px;box-shadow:0 0 50px rgba(0,212,255,0.2);text-align:center;width:400px}
+.login-title{font-family:var(--font-head);font-size:20px;color:var(--cyan);letter-spacing:2px;margin-bottom:20px}
+.login-btn{display:block;width:100%;padding:12px;margin-bottom:12px;background:rgba(0,212,255,0.1);border:1px solid var(--cyan);color:var(--cyan);font-family:var(--font-mono);font-size:14px;cursor:pointer;letter-spacing:1px;transition:all 0.2s}
+.login-btn:hover{background:rgba(0,212,255,0.2)}
+.login-btn.admin{background:rgba(255,170,0,0.1);border-color:var(--amber);color:var(--amber)}
+.login-btn.admin:hover{background:rgba(255,170,0,0.2)}
+.login-input{width:100%;padding:10px;margin-bottom:12px;background:rgba(0,0,0,0.3);border:1px solid var(--border);color:var(--white);font-family:var(--font-mono);font-size:12px;border-radius:2px;}
+.login-input:focus{outline:none;border-color:var(--cyan);}
+.login-error{color:var(--red);font-family:var(--font-mono);font-size:10px;margin-bottom:12px;display:none;}
+.login-hint{color:var(--dim);font-family:var(--font-mono);font-size:10px;margin-top:16px;}
+</style>
+</head>
+<body>
+
+<!-- ── LOGIN PORTAL ─────────────────────────── -->
+<div id="login-portal">
+  <div class="login-box">
+    <div class="login-title">CIVIC ORACLE ACCESS</div>
+    <input type="text" id="login-user" class="login-input" placeholder="USERNAME" autocomplete="off">
+    <input type="password" id="login-pass" class="login-input" placeholder="PASSWORD" autocomplete="off">
+    <div id="login-err" class="login-error">ACCESS DENIED: Invalid credentials</div>
+    <button class="login-btn" onclick="attemptLogin()">AUTHENTICATE</button>
+    <div class="login-hint">Demo Credentials:<br>Admin: <b>admin</b> / <b>admin</b><br>User: <b>user</b> / <b>password</b></div>
+  </div>
+</div>
+
+<!-- ── ALERT OVERLAY ─────────────────────────── -->
+<div id="alert-overlay"></div>
+<div id="alert-banner">
+  <div class="a-title">⚠ ACOUSTIC ANOMALY DETECTED — INTELLIGENCE VERIFICATION REQUIRED</div>
+  <div class="a-body" id="abody"></div>
+  <button class="a-close" onclick="dismissAlert()">ACKNOWLEDGE & OPEN VERIFICATION DOSSIER →</button>
+</div>
+
+<!-- ── HEADER ─────────────────────────────────── -->
+<header id="header">
+  <div class="logo">CIVIC<em>ORACLE</em></div>
+  <div class="logo-sub">v2.0</div>
+  <div class="h-sep"></div>
+  <div style="font-family:var(--font-mono);font-size:9px;color:var(--dim);letter-spacing:2px">SMART CITY SENTINEL ECOSYSTEM</div>
+  <div class="header-status">
+    <div class="hpill live">◉ LIVE FEED</div>
+    <div class="hpill credits" id="hdr-credits">💳 500 CREDITS</div>
+    <div class="hpill alerts" id="hdr-alerts">🚨 0 ALERTS</div>
+    <div class="h-sep"></div>
+    <div id="sysclock">00:00:00</div>
+  </div>
+</header>
+
+<!-- ── NAV ────────────────────────────────────── -->
+<nav id="nav">
+  <div class="nav-section">MODULES</div>
+  <div class="nav-item active" onclick="nav('map')" id="nav-map"><span class="nav-icon">🗺</span>Command Center</div>
+  <div class="nav-item" onclick="nav('acoustic')" id="nav-acoustic"><span class="nav-icon">🔊</span>Acoustic Feed<span class="nbadge" id="abadge" style="display:none">0</span></div>
+  <div class="nav-item" onclick="nav('traffic')" id="nav-traffic"><span class="nav-icon">🚦</span>Traffic Analytics</div>
+  <div class="nav-section">CIVIC</div>
+  <div class="nav-item" onclick="nav('vote')" id="nav-vote"><span class="nav-icon">🗳</span>Civic Planning</div>
+  <div class="nav-item" onclick="nav('news')" id="nav-news"><span class="nav-icon">📡</span>City News Hub</div>
+  <div class="nav-section">OPERATIONS</div>
+  <div class="nav-item" onclick="nav('help')" id="nav-help"><span class="nav-icon">🆘</span>Emergency Help</div>
+</nav>
+
+<!-- ── MAIN ───────────────────────────────────── -->
+<main id="main">
+
+  <!-- ═══ PAGE: MAP ═══ -->
+  <div class="page active" id="page-map">
+    <div class="statrow statrow-4">
+      <div class="sc c"><div class="sc-label">ACTIVE SENSORS</div><div class="sc-val c" id="s-sensors">247</div><div class="sc-delta">All nodes nominal</div></div>
+      <div class="sc r"><div class="sc-label">OPEN INCIDENTS</div><div class="sc-val r" id="s-incidents">0</div><div class="sc-delta">Rolling 60 minutes</div></div>
+      <div class="sc a"><div class="sc-label">ACTIVE UNITS</div><div class="sc-val a">14</div><div class="sc-delta">Police + EMS + Fire</div></div>
+      <div class="sc g"><div class="sc-label">CITY HEALTH</div><div class="sc-val g" id="s-health">98%</div><div class="sc-delta">▲ +2% from yesterday</div></div>
+    </div>
+    <div class="panel">
+      <div class="phead">
+        <div class="pdot"></div>
+        LIVE GEOSPATIAL VIEW — CIVIC ORACLE METROPOLITAN AREA
+        <div style="margin-left:auto;display:flex;gap:14px;align-items:center">
+          <label class="tog-wrap" onclick="toggleHeat()">
+            <div class="tog" id="heat-tog"></div>
+            <span class="tog-lbl">ACCIDENT HEATMAP</span>
+          </label>
+          <label class="tog-wrap" onclick="toggleSensors()">
+            <div class="tog" id="sensor-tog"></div>
+            <span class="tog-lbl">SENSOR NODES</span>
+          </label>
+        </div>
+      </div>
+      <div id="mapbox">
+        <div id="map"></div>
+        <div class="map-legend">
+          <div class="leg-row"><div class="leg-dot" style="background:#00d4ff"></div><span>Acoustic sensor</span></div>
+          <div class="leg-row"><div class="leg-dot" style="background:#ff3344"></div><span>Threat event</span></div>
+          <div class="leg-row"><div class="leg-sq" style="background:#ff3344"></div><span>Accident</span></div>
+          <div class="leg-row"><div style="font-size:10px">🚁</div><span>Drone unit</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ PAGE: ACOUSTIC ═══ -->
+  <div class="page" id="page-acoustic">
+    <div class="ph"><div><div class="ph-title">ACOUSTIC THREAT FEED</div><div class="ph-sub">REAL-TIME SENSOR TRIANGULATION — 247 ACTIVE NODES ACROSS ALL SECTORS</div></div></div>
+    <div class="statrow statrow-3">
+      <div class="sc r"><div class="sc-label">GUNSHOT EVENTS (24H)</div><div class="sc-val r" id="s-gunshots">0</div></div>
+      <div class="sc a"><div class="sc-label">TOTAL ANOMALIES</div><div class="sc-val a" id="s-anomalies">0</div></div>
+      <div class="sc c"><div class="sc-label">AVG CONFIDENCE</div><div class="sc-val c" id="s-confidence">—</div></div>
+    </div>
+    <div class="panel red">
+      <div class="phead"><div class="pdot red"></div>LIVE ACOUSTIC EVENT LOG<span style="margin-left:auto;color:var(--red)" id="ac-count">0 EVENTS RECORDED</span></div>
+      <div class="pbody">
+        <div class="threat-log" id="threat-log">
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--dim);text-align:center;padding:40px 0">
+            ◉ AWAITING SENSOR INPUT... MONITORING ALL 247 NODES ACROSS 12 SECTORS
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ PAGE: TRAFFIC ═══ -->
+  <div class="page" id="page-traffic">
+    <div class="ph"><div><div class="ph-title">TRAFFIC & ACCIDENT ANALYTICS</div><div class="ph-sub">LIVE INCIDENT TRACKING — PREDICTIVE COLLISION MODELING ACTIVE</div></div></div>
+    <div class="statrow statrow-4">
+      <div class="sc r"><div class="sc-label">ACCIDENTS (24H)</div><div class="sc-val r" id="s-acc24h">0</div></div>
+      <div class="sc a"><div class="sc-label">TOTAL INJURIES</div><div class="sc-val a" id="s-injuries">0</div></div>
+      <div class="sc c"><div class="sc-label">ROAD CLOSURES</div><div class="sc-val c" id="s-closures">2</div></div>
+      <div class="sc g"><div class="sc-label">AVG RESPONSE (MIN)</div><div class="sc-val g">4.2</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="panel"><div class="phead"><div class="pdot red"></div>ACCIDENT FREQUENCY — LAST 24 HOURS</div><div class="pbody"><div class="chart-wrap"><canvas id="chart-line"></canvas></div></div></div>
+      <div class="panel"><div class="phead"><div class="pdot amber"></div>INCIDENTS BY CATEGORY</div><div class="pbody"><div class="chart-wrap"><canvas id="chart-bar"></canvas></div></div></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div class="pdot red"></div>RECENT INCIDENT LOG</div>
+      <div class="pbody"><div id="acc-log" style="max-height:200px;overflow-y:auto"><div style="font-family:var(--font-mono);font-size:11px;color:var(--dim)">No incidents yet. Simulation running...</div></div></div>
+    </div>
+  </div>
+
+  <!-- ═══ PAGE: VOTE ═══ -->
+  <div class="page" id="page-vote">
+    <div class="ph"><div><div class="ph-title">QUADRATIC CIVIC PLANNING</div><div class="ph-sub">INFRASTRUCTURE VOTING — QUADRATIC GOVERNANCE ENGINE ACTIVE</div></div></div>
+    <div class="credit-bar">
+      <div class="credit-main">
+        <div class="credit-lbl">YOUR CIVIC CREDITS</div>
+        <div class="credit-val" id="v-credits">500</div>
+      </div>
+      <div class="sep"></div>
+      <div class="credit-mid" style="padding:0 16px">
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--dim);letter-spacing:1px;margin-bottom:5px">CREDITS SPENT</div>
+        <div class="fbar"><div class="fbar-fill" id="v-bar" style="width:0%"></div></div>
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--dim);margin-top:4px"><span id="v-used">0</span> / 500 credits committed</div>
+      </div>
+      <div class="sep"></div>
+      <div class="qv-formula" style="padding-left:16px">
+        <div>COST = votes²</div>
+        <span>1 vote = 1 credit</span>
+        <span>3 votes = 9 credits</span>
+        <span>5 votes = 25 credits</span>
+        <span>10 votes = 100 credits</span>
+      </div>
+    </div>
+    <div id="proj-container"></div>
+  </div>
+
+  <!-- ═══ PAGE: NEWS ═══ -->
+  <div class="page" id="page-news">
+    <div class="ph"><div><div class="ph-title">CITY NEWS HUB</div><div class="ph-sub">LIVE LOCAL INTELLIGENCE FEED — UPDATED IN REAL-TIME</div></div></div>
+    <div class="panel"><div class="phead"><div class="pdot"></div>CIVIC ORACLE DISPATCH FEED</div><div class="pbody"><div id="news-feed"></div></div></div>
+  </div>
+
+  <!-- ═══ PAGE: HELP ═══ -->
+  <!-- ═══ BROADCAST MODAL ═══ -->
+  <div id="broadcast-modal">
+    <div class="bm-box">
+      <div class="bm-title">📡 CIVILIAN SAFETY BROADCAST</div>
+      <div class="bm-info">
+        GEOFENCE RADIUS: <span id="bm-radius">—</span><br>
+        EST. CIVILIANS IN ZONE: <span id="bm-pop">—</span><br>
+        COORDINATES: <span id="bm-coords">—</span>
+      </div>
+      <div class="bm-options">
+        <div class="bm-opt" onclick="selectAdvisory(this,'shelter')" data-type="shelter"><span class="bm-icon">🏠</span>SHELTER IN PLACE — Stay indoors, lock doors</div>
+        <div class="bm-opt" onclick="selectAdvisory(this,'reroute')" data-type="reroute"><span class="bm-icon">🔀</span>REROUTE TRAFFIC — Divert vehicles from zone</div>
+        <div class="bm-opt" onclick="selectAdvisory(this,'evacuate')" data-type="evacuate"><span class="bm-icon">🚨</span>EVACUATION ALERT — Immediate area clearance</div>
+      </div>
+      <div class="bm-actions">
+        <button class="bm-send" id="bm-send-btn" onclick="sendBroadcast()">📡 BROADCAST ADVISORY</button>
+        <button class="bm-cancel" onclick="cancelBroadcast()">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-help">
+    <div class="ph"><div><div class="ph-title">INTELLIGENCE ESCALATION & ADVISORY</div><div class="ph-sub">THREAT VERIFICATION — CIVILIAN SAFETY BROADCAST — ENCRYPTED CHANNEL HANDOFF</div></div></div>
+
+    <!-- Security Notice -->
+    <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;background:rgba(0,212,255,.04);border:1px solid rgba(0,212,255,.2);border-radius:3px;margin-bottom:16px;font-family:var(--font-mono);font-size:10px;color:var(--dim);line-height:1.7">
+      <span style="font-size:22px">🛡</span>
+      <div><span style="color:var(--cyan);font-weight:700;letter-spacing:1px">SECURITY PROTOCOL ACTIVE</span><br>
+      Direct dispatch is restricted to authorized Command & Control channels. This console operates as an <span style="color:var(--white)">Intelligence Aggregation Node</span>. Verify threats via multi-node corroboration, then escalate to encrypted police channels. Use geofencing tools to broadcast civilian safety advisories.</div>
+    </div>
+
+    <div class="help-grid">
+      <div>
+        <!-- VERIFICATION DOSSIER -->
+        <div class="panel red" style="margin-bottom:14px">
+          <div class="phead"><div class="pdot red"></div>VERIFICATION DOSSIER — ACTIVE INCIDENTS<span style="margin-left:auto;color:var(--amber)" id="dossier-count">0 PENDING</span></div>
+          <div class="pbody">
+            <div id="dossier-list">
+              <div class="dossier-empty">◉ NO ACTIVE INCIDENTS<br>Awaiting acoustic anomaly detection...<br><span style="color:var(--cyan);font-size:9px">Incidents appear here automatically when sensors trigger</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EMERGENCY CONTACTS -->
+        <div class="panel" style="margin-bottom:14px">
+          <div class="phead"><div class="pdot red"></div>EMERGENCY CONTACTS</div>
+          <div class="pbody">
+            <div class="hcontact"><span>🚔 Police Emergency</span><span class="hcnum">911</span></div>
+            <div class="hcontact"><span>🚑 Medical Emergency</span><span class="hcnum">911</span></div>
+            <div class="hcontact"><span>🚒 Fire Department</span><span class="hcnum">911</span></div>
+            <div class="hcontact"><span>🔧 City Infrastructure Ops</span><span class="hcnum">311</span></div>
+            <div class="hcontact"><span>🌩 Disaster Hotline</span><span class="hcnum">1-800-742-7870</span></div>
+            <div class="hcontact"><span>🏥 Civic Oracle Dispatch</span><span class="hcnum">555-0100</span></div>
+            <div class="hcontact"><span>💧 Water Emergency</span><span class="hcnum">555-0200</span></div>
+            <div class="hcontact"><span>⚡ Power Grid Control</span><span class="hcnum">555-0300</span></div>
+            <div class="hcontact"><span>🌐 Cyber Security Unit</span><span class="hcnum">555-0400</span></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <!-- CIVILIAN GEOFENCING -->
+        <div class="panel amber" style="margin-bottom:14px">
+          <div class="phead"><div class="pdot amber"></div>CIVILIAN SAFETY GEOFENCING</div>
+          <div class="pbody">
+            <div class="geo-stats">
+              <div class="geo-stat"><div class="geo-stat-val a" id="geo-zones">0</div><div class="geo-stat-lbl">ACTIVE ZONES</div></div>
+              <div class="geo-stat"><div class="geo-stat-val c" id="geo-alerted">0</div><div class="geo-stat-lbl">CIVILIANS ALERTED</div></div>
+              <div class="geo-stat"><div class="geo-stat-val g" id="geo-broadcasts">0</div><div class="geo-stat-lbl">BROADCASTS SENT</div></div>
+            </div>
+            <div class="geo-tool-bar">
+              <button class="geo-btn" id="geo-draw-btn" onclick="toggleGeoDraw()">
+                <span class="geo-icon">📍</span>DRAW GEOFENCE
+              </button>
+              <button class="geo-btn" onclick="clearAllGeofences()">
+                <span class="geo-icon">🗑</span>CLEAR ALL ZONES
+              </button>
+            </div>
+            <div style="font-family:var(--font-mono);font-size:9px;color:var(--dim);margin-bottom:10px;line-height:1.7;padding:6px 8px;background:var(--bg-surface);border-radius:2px">
+              💡 Click <span style="color:var(--amber)">DRAW GEOFENCE</span>, then click on the map to set center and drag outward to set radius. A broadcast modal will appear to select advisory type.
+            </div>
+            <div class="geo-log" id="geo-log">
+              <div style="font-family:var(--font-mono);font-size:10px;color:var(--dim);text-align:center;padding:16px 0">No broadcasts dispatched yet.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EVACUATION ROUTES -->
+        <div class="panel" style="margin-bottom:14px">
+          <div class="phead"><div class="pdot amber"></div>EVACUATION ROUTES</div>
+          <div class="pbody">
+            <div class="evac">🔴 ROUTE ALPHA — North Expressway → City Evac Point Alpha</div>
+            <div class="evac">🟡 ROUTE BRAVO — East Highway 12 → Regional Safe Zone Bravo</div>
+            <div class="evac">🟢 ROUTE CHARLIE — South Boulevard → Designated Shelter Charlie</div>
+            <div class="evac">🔵 ROUTE DELTA — West Bridge Corridor → Secure Zone Delta</div>
+            <div class="evac">⚪ ROUTE ECHO — Underground Transit Loop → Bunker Echo</div>
+          </div>
+        </div>
+
+        <!-- TUTORIAL -->
+        <div class="panel">
+          <div class="phead"><div class="pdot"></div>SYSTEM TUTORIAL</div>
+          <div class="pbody" style="font-family:var(--font-mono);font-size:10px;color:var(--dim);line-height:2.2">
+            <div>🗺 <span style="color:var(--white)">Command Center</span> — Live geospatial map, sensor grid &amp; toggle heatmap</div>
+            <div>🔊 <span style="color:var(--white)">Acoustic Feed</span> — Gunshot/scream/explosion detection with confidence scores</div>
+            <div>🚦 <span style="color:var(--white)">Traffic Analytics</span> — Real-time charts, accident log, severity breakdown</div>
+            <div>🗳 <span style="color:var(--white)">Civic Planning</span> — Spend Civic Credits using the Quadratic Voting formula</div>
+            <div>📡 <span style="color:var(--white)">City News Hub</span> — Local intelligence, weather alerts &amp; infrastructure updates</div>
+            <div>🆘 <span style="color:var(--white)">Emergency Help</span> — Verify threats via multi-node corroboration &amp; broadcast civilian geofences</div>
+            <div style="margin-top:6px;color:var(--cyan);border-top:1px solid var(--border);padding-top:8px">◉ AUTO-SIM: Events generate every 30–60 seconds to simulate live city data</div>
+            <div style="color:var(--amber)">🛡 INTEL MODE: Click nearby 📹 Camera or 💬 Social nodes on the map to verify anomalies</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ── TICKER ─────────────────────────────────── -->
+<div id="ticker">
+  <div class="tick-label">◉ LIVE</div>
+  <div class="tick-scroll"><div class="tick-inner" id="tick-inner">Initializing city data feed...</div></div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════
+// CIVIC ORACLE v2.0 — Complete Simulation & State Engine
+// ════════════════════════════════════════════════════════
+
+const S = {
+  credits: 500,
+  spent: 0,
+  alerts: 0,
+  incidents: 0,
+  acousticEvents: [],
+  accidentEvents: [],
+  heatOn: false,
+  sensorsOn: false,
+  // Intelligence module state
+  dossiers: [],           // active verification dossiers
+  geoDrawing: false,      // geofence drawing mode
+  geoCenter: null,        // center of current geofence being drawn
+  geoCircle: null,        // leaflet circle being drawn
+  geofences: [],          // all broadcast geofences
+  totalAlerted: 0,
+  totalBroadcasts: 0,
+};
+
+const CITY = [40.7128, -74.006]; // NYC base
+
+// ── PROJECTS DATA ──────────────────────────────────────
+const PROJECTS = [
+  { id:'park',    name:'🌳 Build Central Community Park',       desc:'Transform the abandoned 5th Ave lot into a 3-acre green space with playgrounds, running trails, and an amphitheater.',                  votes:12, community:38, userVotes:0, funding:144, goal:500  },
+  { id:'transit', name:'🚇 Upgrade North Station Transit Hub',  desc:'Modernize platforms with real-time displays, accessibility ramps, smart ticketing, and expanded service capacity.',                    votes:8,  community:22, userVotes:0, funding:64,  goal:400  },
+  { id:'lights',  name:'💡 Smart Street Lighting Network',      desc:'Replace 1,200 street lamps with sensor-enabled LEDs that adapt to pedestrian traffic and reduce energy consumption by 40%.',          votes:15, community:55, userVotes:0, funding:225, goal:600  },
+  { id:'solar',   name:'☀ Solar Canopy — Downtown District',   desc:'Install solar panels over the main public plaza generating 500kW of clean energy daily, powering surrounding city blocks.',            votes:5,  community:14, userVotes:0, funding:25,  goal:300  },
+  { id:'fiber',   name:'🌐 Free Public Fiber WiFi Expansion',   desc:'Extend city-wide free fiber internet to all residential zones with symmetric 1Gbps speeds and 24/7 tech support.',                   votes:20, community:70, userVotes:0, funding:400, goal:800  },
+  { id:'water',   name:'💧 Smart Water Grid Monitoring',        desc:'Deploy IoT sensors across 400km of pipes to detect leaks in real time, reducing water loss by an estimated 30% annually.',            votes:9,  community:31, userVotes:0, funding:81,  goal:350  },
+];
+
+// ── THREAT TYPES ───────────────────────────────────────
+const THREATS = [
+  { type:'gunshot',   label:'GUNSHOT',  cls:'gunshot',   db:[110,165], color:'#ff3344' },
+  { type:'explosion', label:'XPLOSION', cls:'explosion', db:[140,185], color:'#ffaa00' },
+  { type:'scream',    label:'SCREAM',   cls:'scream',    db:[80,110],  color:'#9b59b6' },
+  { type:'vehicle',   label:'VEH CRASH',cls:'vehicle',   db:[95,130],  color:'#00d4ff' },
+];
+
+const LOCS = [
+  'N. 5th Ave & 34th St','East River Pkwy @ MP-12','Downtown Plaza Hub',
+  'Sector 7 — Industrial Zone','Westside Residential Blk-4','Transit Node Alpha',
+  'Harbor Bridge Approach','Market District Precinct','South Loop Corridor',
+  'University Ave @ Campus Gate','Civic Center Blvd','Port Authority Terminal',
+  'Grid Square 14-C','Financial District Intersection','Midtown Sensor Cluster',
+];
+
+// ── MAP ────────────────────────────────────────────────
+let map, heatLayer, sensorGroup;
+
+function initMap(){
+  map = L.map('map',{ center:CITY, zoom:13, zoomControl:false });
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+    attribution:'© OpenStreetMap © CartoDB',
+    subdomains:'abcd', maxZoom:19
+  }).addTo(map);
+
+  L.control.zoom({ position:'bottomright' }).addTo(map);
+
+  // Sensor nodes
+  sensorGroup = L.layerGroup();
+  const sensorCoords = [
+    [40.7128,-74.006],[40.722,-74.000],[40.705,-74.014],[40.718,-73.995],
+    [40.709,-73.990],[40.730,-74.010],[40.700,-74.020],[40.740,-73.980],
+    [40.725,-73.985],[40.695,-74.005],[40.735,-74.015],[40.708,-73.970],
+  ];
+  sensorCoords.forEach(c => {
+    const icon = L.divIcon({
+      className:'',
+      html:`<div style="width:9px;height:9px;background:rgba(0,212,255,0.55);border-radius:50%;border:1px solid rgba(0,212,255,0.9);box-shadow:0 0 8px rgba(0,212,255,0.5)"></div>`,
+      iconSize:[9,9], iconAnchor:[4,4],
+    });
+    L.marker(c,{icon}).bindPopup(mkPopup('📡 ACOUSTIC SENSOR','STATUS: NOMINAL<br>SIGNAL: 99.8%','#00d4ff')).addTo(sensorGroup);
+  });
+
+  // Intel nodes — Traffic Cameras
+  intelNodesGroup = L.layerGroup();
+  const camCoords = [
+    [40.7155,-74.003],[40.720,-73.998],[40.708,-74.010],[40.725,-73.992],
+    [40.712,-73.988],[40.732,-74.008],[40.703,-74.016],[40.738,-73.984],
+    [40.728,-73.990],[40.698,-74.002],[40.715,-73.975],[40.706,-73.995],
+  ];
+  camCoords.forEach(c => {
+    const icon = L.divIcon({
+      className:'',
+      html:`<div style="width:14px;height:14px;display:flex;align-items:center;justify-content:center;font-size:11px;filter:drop-shadow(0 0 4px rgba(155,89,182,0.5));cursor:pointer">📹</div>`,
+      iconSize:[14,14], iconAnchor:[7,7],
+    });
+    const m = L.marker(c,{icon}).bindPopup(mkPopup('📹 TRAFFIC CAMERA','STATUS: STREAMING<br>RES: 4K @ 30fps<br>NIGHT VISION: ON','#9b59b6'));
+    m.on('click', ()=> linkIntelNode(c, 'TRAFFIC CAM', '📹'));
+    m.addTo(intelNodesGroup);
+  });
+
+  // Intel nodes — Social Sentiment
+  const socialCoords = [
+    [40.7138,-74.002],[40.724,-73.996],[40.707,-74.012],[40.719,-73.993],
+    [40.711,-73.986],[40.729,-74.006],[40.701,-74.018],[40.736,-73.982],
+    [40.726,-73.988],[40.696,-74.004],[40.717,-73.978],[40.704,-73.997],
+  ];
+  socialCoords.forEach(c => {
+    const icon = L.divIcon({
+      className:'',
+      html:`<div style="width:14px;height:14px;display:flex;align-items:center;justify-content:center;font-size:11px;filter:drop-shadow(0 0 4px rgba(0,255,136,0.4));cursor:pointer">💬</div>`,
+      iconSize:[14,14], iconAnchor:[7,7],
+    });
+    const m = L.marker(c,{icon}).bindPopup(mkPopup('💬 SOCIAL SENTIMENT NODE','FEED: LIVE<br>ALERTS: 12 flagged posts<br>SENTIMENT: ELEVATED','#00ff88'));
+    m.on('click', ()=> linkIntelNode(c, 'SOCIAL NODE', '💬'));
+    m.addTo(intelNodesGroup);
+  });
+
+  intelNodesGroup.addTo(map);
+
+  // Geofence drawing events
+  map.on('mousedown', onGeoMouseDown);
+  map.on('mousemove', onGeoMouseMove);
+  map.on('mouseup', onGeoMouseUp);
+}
+
+function toggleHeat(){
+  S.heatOn = !S.heatOn;
+  document.getElementById('heat-tog').classList.toggle('on', S.heatOn);
+  if(S.heatOn){
+    const pts = S.accidentEvents.map(e=>[e.lat,e.lng,0.9]);
+    if(pts.length===0){ showToast('⚠ No accident data yet for heatmap','#ffaa00'); S.heatOn=false; document.getElementById('heat-tog').classList.remove('on'); return; }
+    if(heatLayer) map.removeLayer(heatLayer);
+    heatLayer = L.heatLayer(pts,{ radius:40, blur:28, maxZoom:17, gradient:{0.2:'#0000ff',0.5:'#ffaa00',1:'#ff3344'} }).addTo(map);
+  } else {
+    if(heatLayer){ map.removeLayer(heatLayer); heatLayer=null; }
+  }
+}
+
+function toggleSensors(){
+  S.sensorsOn = !S.sensorsOn;
+  document.getElementById('sensor-tog').classList.toggle('on', S.sensorsOn);
+  if(S.sensorsOn) sensorGroup.addTo(map);
+  else map.removeLayer(sensorGroup);
+}
+
+function mkPopup(title, body, color){
+  return `<div style="padding:8px 10px;min-width:155px"><div style="color:${color};font-weight:700;margin-bottom:5px">${title}</div><div style="color:#a0afc0">${body}</div></div>`;
+}
+
+function addThreatMarker(lat, lng, threat, loc, db){
+  const icon = L.divIcon({
+    className:'',
+    html:`<div style="position:relative;width:22px;height:22px">
+      <div style="position:absolute;inset:0;border-radius:50%;border:2px solid ${threat.color};animation:mring 1.5s ease-out infinite"></div>
+      <div style="position:absolute;inset:5px;border-radius:50%;border:1px solid ${threat.color};animation:mring 1.5s ease-out .4s infinite;opacity:.6"></div>
+      <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:7px;height:7px;background:${threat.color};border-radius:50%;box-shadow:0 0 8px ${threat.color}"></div>
+    </div>`,
+    iconSize:[22,22], iconAnchor:[11,11],
+  });
+  const m = L.marker([lat,lng],{icon}).addTo(map);
+  m.bindPopup(mkPopup(`⚠ ${threat.label}`,`📍 ${loc}<br>🔊 ${db} dB<br>⏱ ${new Date().toLocaleTimeString()}`,threat.color)).openPopup();
+  setTimeout(()=>m.closePopup(),5000);
+}
+
+function addAccidentMarker(lat, lng, type, severity, loc){
+  const colors = { MINOR:'#00ff88', MODERATE:'#ffaa00', SEVERE:'#ff6600', CRITICAL:'#ff3344' };
+  const c = colors[severity]||'#ffaa00';
+  const icon = L.divIcon({
+    className:'',
+    html:`<div style="width:11px;height:11px;background:${c};border:2px solid rgba(0,0,0,.5);transform:rotate(45deg);box-shadow:0 0 6px ${c}66"></div>`,
+    iconSize:[11,11], iconAnchor:[5,5],
+  });
+  const m = L.marker([lat,lng],{icon}).addTo(map);
+  m.bindPopup(mkPopup(`🚗 ${type}`,`📍 ${loc}<br>Severity: <span style="color:${c}">${severity}</span>`,c));
+}
+
+function addDroneMarker(lat, lng){
+  const icon = L.divIcon({
+    className:'',
+    html:`<div style="font-size:20px;filter:drop-shadow(0 0 6px #00ff88)">🚁</div>`,
+    iconSize:[24,24], iconAnchor:[12,12],
+  });
+  const m = L.marker([lat,lng],{icon}).addTo(map);
+  m.bindPopup(mkPopup('🚁 DRONE SCOUT','STATUS: AIRBORNE<br>FUEL: 87%<br>CAMERA: LIVE','#00ff88')).openPopup();
+  setTimeout(()=>{ try{ map.removeLayer(m); }catch(e){} }, 30000);
+}
+
+// ── ROUTING ────────────────────────────────────────────
+function nav(page){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  document.getElementById('nav-'+page).classList.add('active');
+  if(page==='traffic') refreshCharts();
+}
+
+// ── CLOCK ──────────────────────────────────────────────
+function tick(){
+  const n=new Date();
+  document.getElementById('sysclock').textContent =
+    n.toLocaleTimeString('en-US',{hour12:false})+' '+
+    n.toLocaleDateString('en-US',{month:'short',day:'2-digit'}).toUpperCase();
+}
+setInterval(tick,1000); tick();
+
+// ── ACOUSTIC GENERATION ────────────────────────────────
+function genAcoustic(){
+  const threat = THREATS[Math.floor(Math.random()*THREATS.length)];
+  const db = Math.floor(Math.random()*(threat.db[1]-threat.db[0])+threat.db[0]);
+  const conf = Math.floor(Math.random()*35+60);
+  const loc = LOCS[Math.floor(Math.random()*LOCS.length)];
+  const lat = CITY[0]+(Math.random()-.5)*.09;
+  const lng = CITY[1]+(Math.random()-.5)*.09;
+  const t = new Date();
+  const ev = {threat,db,conf,loc,lat,lng,t};
+  S.acousticEvents.unshift(ev);
+  S.alerts++; S.incidents++;
+  addThreatMarker(lat,lng,threat,loc,db);
+  renderAcousticFeed();
+  showAlertBanner(ev);
+  updateGlobalStats();
+  updateTickerDynamic();
+  // Create verification dossier
+  createDossier(ev);
+}
+
+function renderAcousticFeed(){
+  const log = document.getElementById('threat-log');
+  const badge = document.getElementById('abadge');
+  badge.textContent = S.alerts;
+  badge.style.display = '';
+  document.getElementById('ac-count').textContent = S.acousticEvents.length+' EVENTS RECORDED';
+
+  // Acoustic stats
+  const gs = S.acousticEvents.filter(e=>e.threat.type==='gunshot').length;
+  const tot = S.acousticEvents.length;
+  const avgC = tot>0 ? Math.round(S.acousticEvents.reduce((a,e)=>a+e.conf,0)/tot) : 0;
+  document.getElementById('s-gunshots').textContent = gs;
+  document.getElementById('s-anomalies').textContent = tot;
+  document.getElementById('s-confidence').textContent = tot>0 ? avgC+'%' : '—';
+
+  log.innerHTML = S.acousticEvents.slice(0,40).map(e=>{
+    const cc = e.conf>=80?'hi':e.conf>=60?'md':'lo';
+    return `<div class="ti">
+      <span class="ttype ${e.threat.cls}">${e.threat.label}</span>
+      <div class="td">
+        <div class="td-loc">${e.loc}</div>
+        <div class="td-meta">${ft(e.t)} &nbsp;|&nbsp; ${e.db} dB &nbsp;|&nbsp; ±${(Math.random()*8+2).toFixed(0)}m triangulation</div>
+      </div>
+      <div class="tc">
+        <span>${e.conf}%</span>
+        <div class="cbar"><div class="cfill ${cc}" style="width:${e.conf}%"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showAlertBanner(ev){
+  document.getElementById('alert-overlay').classList.add('show');
+  document.getElementById('alert-banner').classList.add('show');
+  document.getElementById('abody').innerHTML = `
+    <div class="a-row">
+      <span class="a-key">EVENT TYPE</span><span style="color:${ev.threat.color}">${ev.threat.label}</span>
+      <span class="a-key">LOCATION</span><span>${ev.loc}</span>
+      <span class="a-key">DECIBELS</span><span>${ev.db} dB</span>
+      <span class="a-key">CONFIDENCE</span><span>${ev.conf}%</span>
+      <span class="a-key">TIMESTAMP</span><span>${ft(ev.t)}</span>
+      <span class="a-key">COORDINATES</span><span>${ev.lat.toFixed(4)}, ${ev.lng.toFixed(4)}</span>
+      <span class="a-key">SENSOR ZONE</span><span>SECTOR ${Math.floor(Math.random()*12+1)}</span>
+    </div>`;
+  setTimeout(dismissAlert, 9000);
+}
+
+function dismissAlert(){
+  document.getElementById('alert-overlay').classList.remove('show');
+  document.getElementById('alert-banner').classList.remove('show');
+}
+
+// ── ACCIDENT GENERATION ────────────────────────────────
+const ACC_TYPES = ['VEHICLE COLLISION','PEDESTRIAN INCIDENT','MULTI-VEHICLE CRASH','ROAD HAZARD','STRUCTURAL FAILURE'];
+const SEVERITY = ['MINOR','MODERATE','SEVERE','CRITICAL'];
+const SEV_COLORS = ['#00ff88','#ffaa00','#ff6600','#ff3344'];
+const hourly = new Array(24).fill(0);
+const byType = { VEHICLE:0, PEDESTRIAN:0, 'MULTI-VEH':0, HAZARD:0, STRUCTURAL:0 };
+let lineChart, barChart;
+
+function genAccident(){
+  const type = ACC_TYPES[Math.floor(Math.random()*ACC_TYPES.length)];
+  const sev = SEVERITY[Math.floor(Math.random()*SEVERITY.length)];
+  const loc = LOCS[Math.floor(Math.random()*LOCS.length)];
+  const lat = CITY[0]+(Math.random()-.5)*.11;
+  const lng = CITY[1]+(Math.random()-.5)*.11;
+  const inj = Math.floor(Math.random()*6);
+  const t = new Date();
+  const ev = {type,sev,loc,lat,lng,inj,t};
+  S.accidentEvents.push(ev);
+  S.incidents++;
+
+  hourly[t.getHours()]++;
+  if(type.includes('VEHICLE')&&!type.includes('MULTI')) byType.VEHICLE++;
+  else if(type.includes('PEDESTRIAN')) byType.PEDESTRIAN++;
+  else if(type.includes('MULTI')) byType['MULTI-VEH']++;
+  else if(type.includes('HAZARD')) byType.HAZARD++;
+  else byType.STRUCTURAL++;
+
+  addAccidentMarker(lat,lng,type,sev,loc);
+  if(S.heatOn) refreshHeat();
+  renderAccLog();
+  updateAccStats();
+  refreshCharts();
+  updateGlobalStats();
+}
+
+function refreshHeat(){
+  if(heatLayer) map.removeLayer(heatLayer);
+  const pts = S.accidentEvents.map(e=>[e.lat,e.lng,0.9]);
+  heatLayer = L.heatLayer(pts,{ radius:40, blur:28, maxZoom:17, gradient:{0.2:'#0000ff',0.5:'#ffaa00',1:'#ff3344'} }).addTo(map);
+}
+
+function renderAccLog(){
+  const log = document.getElementById('acc-log');
+  log.innerHTML = S.accidentEvents.slice().reverse().slice(0,15).map(e=>{
+    const si = SEVERITY.indexOf(e.sev);
+    const c = SEV_COLORS[si];
+    return `<div class="acc-item">
+      <span class="acc-sev" style="color:${c};border-color:${c}">${e.sev}</span>
+      <span style="color:var(--white);flex:1">${e.type} — ${e.loc}</span>
+      <span style="color:var(--dim)">${ft(e.t)}</span>
+    </div>`;
+  }).join('');
+}
+
+function updateAccStats(){
+  document.getElementById('s-acc24h').textContent = S.accidentEvents.length;
+  document.getElementById('s-injuries').textContent = S.accidentEvents.reduce((s,e)=>s+e.inj,0);
+}
+
+function initCharts(){
+  Chart.defaults.color = 'rgba(107,122,141,1)';
+  Chart.defaults.font = { family:"'Share Tech Mono', monospace", size:10 };
+
+  const hours = Array.from({length:24},(_,i)=>i.toString().padStart(2,'0')+':00');
+
+  lineChart = new Chart(document.getElementById('chart-line').getContext('2d'),{
+    type:'line',
+    data:{
+      labels:hours,
+      datasets:[{ label:'Accidents', data:[...hourly],
+        borderColor:'#ff3344', backgroundColor:'rgba(255,51,68,0.1)',
+        tension:0.4, fill:true, pointBackgroundColor:'#ff3344', pointRadius:3 }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{ x:{grid:{color:'rgba(26,40,64,.9)'},ticks:{maxTicksLimit:8}}, y:{grid:{color:'rgba(26,40,64,.9)'},min:0,ticks:{stepSize:1}} }
+    }
+  });
+
+  barChart = new Chart(document.getElementById('chart-bar').getContext('2d'),{
+    type:'bar',
+    data:{
+      labels:Object.keys(byType),
+      datasets:[{ label:'Count', data:Object.values(byType),
+        backgroundColor:['#ff3344aa','#ffaa00aa','#9b59b6aa','#00d4ffaa','#00ff88aa'],
+        borderColor:['#ff3344','#ffaa00','#9b59b6','#00d4ff','#00ff88'],
+        borderWidth:1, borderRadius:2 }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{ x:{grid:{color:'rgba(26,40,64,.9)'}}, y:{grid:{color:'rgba(26,40,64,.9)'},min:0,ticks:{stepSize:1}} }
+    }
+  });
+}
+
+function refreshCharts(){
+  if(!lineChart||!barChart) return;
+  lineChart.data.datasets[0].data = [...hourly]; lineChart.update('none');
+  barChart.data.datasets[0].data = Object.values(byType); barChart.update('none');
+}
+
+// ── VOTING ENGINE ──────────────────────────────────────
+function renderProjects(){
+  const c = document.getElementById('proj-container');
+  c.innerHTML = PROJECTS.map(p=>{
+    const cost = p.userVotes*p.userVotes;
+    const pct = Math.min(100,(p.funding/p.goal)*100).toFixed(1);
+    const totalV = p.votes+p.community;
+    const qMatch = Math.round(Math.sqrt(p.funding+p.community)*14);
+    return `<div class="projcard">
+      <div class="proj-top">
+        <div>
+          <div class="proj-name">${p.name}</div>
+          <div class="proj-desc">${p.desc}</div>
+        </div>
+        <div class="proj-stats">
+          <div style="color:var(--cyan)">${totalV} votes total</div>
+          <div style="color:var(--dim)">${p.funding} credits pooled</div>
+          <div style="color:var(--green)">+${qMatch} QV matched</div>
+        </div>
+      </div>
+      <div class="pfbar-wrap">
+        <div class="pfbar-lbl"><span>COMMUNITY FUNDING PROGRESS</span><span style="color:var(--cyan)">${pct}% of ${p.goal} goal</span></div>
+        <div class="pfbar"><div class="pfbar-fill" style="width:${pct}%"></div></div>
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--dim);margin-top:3px">
+          Quadratic match: <span style="color:var(--green)">${qMatch} credits</span> &nbsp;|&nbsp; Broad support amplified by QV formula
+        </div>
+      </div>
+      <div class="vote-row">
+        <button class="vbtn" onclick="chgVote('${p.id}',-1)">−</button>
+        <div class="vcnt" id="vc-${p.id}">${p.userVotes}</div>
+        <button class="vbtn" onclick="chgVote('${p.id}',1)">+</button>
+        <div class="vcost" id="vco-${p.id}">Cost: ${cost} credits</div>
+        <button class="vsubmit" id="vsub-${p.id}" onclick="submitVote('${p.id}')" ${p.userVotes===0?'disabled':''}>COMMIT VOTE</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function chgVote(id, d){
+  const p = PROJECTS.find(x=>x.id===id);
+  const nv = Math.max(0, p.userVotes+d);
+  const nc = nv*nv; const oc = p.userVotes*p.userVotes;
+  if(nc-oc > 0 && S.credits-(nc-oc)<0){ showToast('⚠ Insufficient Civic Credits!','#ff3344'); return; }
+  p.userVotes = nv;
+  document.getElementById('vc-'+id).textContent = nv;
+  document.getElementById('vco-'+id).textContent = `Cost: ${nc} credits`;
+  const sub = document.getElementById('vsub-'+id);
+  sub.disabled = nv===0;
+}
+
+function submitVote(id){
+  const p = PROJECTS.find(x=>x.id===id);
+  if(p.userVotes===0) return;
+  const cost = p.userVotes*p.userVotes;
+  if(S.credits<cost){ showToast('⚠ Insufficient Civic Credits!','#ff3344'); return; }
+  S.credits -= cost; S.spent += cost;
+  p.votes += p.userVotes; p.funding += cost; p.userVotes = 0;
+  updCredits(); renderProjects();
+  showToast(`✓ ${cost} credits committed to "${p.name.split(' ').slice(1,4).join(' ')}"...`,'#00ff88');
+}
+
+function updCredits(){
+  document.getElementById('v-credits').textContent = S.credits;
+  document.getElementById('hdr-credits').textContent = `💳 ${S.credits} CREDITS`;
+  document.getElementById('v-used').textContent = S.spent;
+  document.getElementById('v-bar').style.width = Math.min(100,(S.spent/500)*100)+'%';
+}
+
+// ── NEWS ───────────────────────────────────────────────
+const NEWS = [
+  { tag:'alert',  hl:'LEVEL-3 STORM ADVISORY: Downtown District',         body:'City meteorological services predict heavy rainfall and 60mph gusts tonight. Sector 3-7 citizens advised to shelter.',            t:'2 min ago' },
+  { tag:'civic',  hl:'Transit Authority Approves Route 14 Expansion',     body:'Following quadratic voting results, the Board approved the North Station upgrade with 847 credits pledged. Construction begins Q2.', t:'15 min ago' },
+  { tag:'info',   hl:'New Acoustic Sensor Array — Sector 7 Industrial',   body:'24 additional microphone nodes now active in the Industrial Zone, improving triangulation accuracy from 87% to 95%.',              t:'31 min ago' },
+  { tag:'weather',hl:'Air Quality Index: MODERATE — PM2.5 at 67μg/m³',   body:'Sensitive groups should limit outdoor exposure. Smart ventilation systems activated automatically in all public buildings.',       t:'1 hr ago'  },
+  { tag:'alert',  hl:'Water Main Break — East 42nd Corridor',             body:'Emergency repair crews deployed. Expect partial lane closures on the 42nd St corridor for 4–6 hours. Use alternate routes.',       t:'1.5 hr ago' },
+  { tag:'civic',  hl:'Community Park Voting — 38 Hours Remaining',        body:'The Central Community Park proposal leads with 847 civic credits pledged. Quadratic matching has amplified broad participation.',   t:'2 hr ago'  },
+  { tag:'info',   hl:'Smart Grid Rebalancing — Power Rerouted',           body:'Automated grid management successfully rerouted 2.4MW to the medical corridor during peak demand. Zero service interruptions.',     t:'3 hr ago'  },
+  { tag:'weather',hl:'Fog Advisory Lifted — Harbor Bridge Reopened',      body:'Visibility has returned to normal (>5 miles). Harbor Bridge reopened to full vehicle and transit traffic at 08:45.',              t:'4 hr ago'  },
+  { tag:'alert',  hl:'Multi-vehicle incident cleared — Highway 12',       body:'All lanes reopened after two-hour closure. Three vehicles involved; two occupants transported to City General with non-life injuries.',t:'5 hr ago' },
+  { tag:'civic',  hl:'Civic Oracle Sensor Uptime: 99.8% This Month',      body:'All 247 sensor nodes reported continuous operation. One node in Sector 11 replaced proactively before failure threshold.',         t:'6 hr ago'  },
+];
+
+function renderNews(){
+  document.getElementById('news-feed').innerHTML = NEWS.map(n=>
+    `<div class="nitem">
+      <span class="ntag ${n.tag}">${n.tag.toUpperCase()}</span>
+      <div style="flex:1"><div class="nh">${n.hl}</div><div class="nb">${n.body}</div><div class="nt">${n.t}</div></div>
+    </div>`
+  ).join('');
+}
+
+// ── TICKER ─────────────────────────────────────────────
+const TICKS = [
+  '🚨 ALERT: Acoustic anomaly detected — monitoring all response units',
+  '🌩 WEATHER: Storm warning in effect until 23:00 — winds up to 60mph',
+  '🚗 TRAFFIC: Multi-vehicle incident — Highway 12 — expect 20min delays',
+  '🗳 CIVIC: 14 hours remaining to vote on Solar Canopy project',
+  '📡 SYSTEM: All 247 sensor nodes operational — uptime 99.8%',
+  '🏥 MEDICAL: City General Hospital at 72% capacity — normal operations',
+  '⚡ ENERGY: Grid load 84% — smart load-balancing active across 4 zones',
+  '🚇 TRANSIT: Route 14 delayed 8 minutes — signal issue at Sector 4',
+  '🌿 ENVIRON: Air quality GOOD — PM2.5 below 35μg/m³ safe threshold',
+  '🔧 MAINTENANCE: Street light repair complete — Blocks 12-18 restored',
+  '🛡 SECURITY: Civic Oracle threat level: ELEVATED — units on standby',
+];
+
+function renderTicker(){
+  document.getElementById('tick-inner').innerHTML = TICKS.map((t,i)=>
+    t+(i<TICKS.length-1?'<span class="tick-sep">◆</span>':'')
+  ).join('');
+}
+
+function updateTickerDynamic(){
+  if(S.acousticEvents.length>0){
+    const e=S.acousticEvents[0];
+    TICKS[0]=`🚨 ACOUSTIC ALERT: ${e.threat.label} @ ${e.loc} — ${e.db}dB — Confidence: ${e.conf}%`;
+  }
+  if(S.accidentEvents.length>0){
+    const a=S.accidentEvents[S.accidentEvents.length-1];
+    TICKS[2]=`🚗 INCIDENT: ${a.type} (${a.sev}) at ${a.loc}`;
+  }
+  renderTicker();
+}
+
+// ── INTELLIGENCE VERIFICATION (DOSSIER) ───────────────
+let intelNodesGroup;
+let verifyLines = []; // polylines connecting linked nodes
+
+function createDossier(ev){
+  const dossier = {
+    id: 'dos-'+Date.now()+'-'+Math.floor(Math.random()*1000),
+    event: ev,
+    linkedNodes: [],
+    verified: false,
+    escalated: false,
+    createdAt: new Date(),
+  };
+  S.dossiers.unshift(dossier);
+  // Keep max 8 dossiers
+  if(S.dossiers.length > 8) S.dossiers.length = 8;
+  renderDossiers();
+}
+
+function linkIntelNode(coords, nodeType, icon){
+  // Find the most recent unverified dossier
+  const dossier = S.dossiers.find(d => !d.verified);
+  if(!dossier){
+    showToast('⚠ No unverified incidents to link — awaiting anomaly','#ffaa00');
+    return;
+  }
+  // Check if already linked this type
+  if(dossier.linkedNodes.find(n => n.type === nodeType)){
+    showToast(`⚠ ${nodeType} already linked to this dossier`,'#ffaa00');
+    return;
+  }
+  // Check proximity (within ~0.03 lat/lng ≈ 3km)
+  const dist = Math.sqrt(Math.pow(coords[0]-dossier.event.lat,2)+Math.pow(coords[1]-dossier.event.lng,2));
+  if(dist > 0.04){
+    showToast('⚠ Node too far from incident — select a closer node','#ffaa00');
+    return;
+  }
+  // Link it!
+  dossier.linkedNodes.push({ type: nodeType, icon, coords, time: new Date() });
+  // Draw glowing line
+  const line = L.polyline(
+    [[dossier.event.lat, dossier.event.lng], coords],
+    { color:'#00d4ff', weight:2, opacity:0.7, dashArray:'6,8', className:'intel-link' }
+  ).addTo(map);
+  verifyLines.push(line);
+  showToast(`${icon} ${nodeType} linked — ${dossier.linkedNodes.length}/2 corroborations`,'#00d4ff');
+  // Check if verified
+  if(dossier.linkedNodes.length >= 2){
+    dossier.verified = true;
+    showToast('🔴 THREAT CONFIRMED — Escalation protocol unlocked!','#ff3344');
+  }
+  renderDossiers();
+}
+
+function escalateThreat(dossierId){
+  const dossier = S.dossiers.find(d => d.id === dossierId);
+  if(!dossier || !dossier.verified || dossier.escalated) return;
+  dossier.escalated = true;
+  // Clear verification lines for this dossier
+  verifyLines.forEach(l => { try{map.removeLayer(l)}catch(e){} });
+  verifyLines = [];
+  showToast('🛡 ESCALATED TO ENCRYPTED POLICE CHANNEL — Response units auto-dispatched via C2','#00ff88');
+  renderDossiers();
+}
+
+function renderDossiers(){
+  const el = document.getElementById('dossier-list');
+  const pending = S.dossiers.filter(d => !d.escalated).length;
+  document.getElementById('dossier-count').textContent = pending + ' PENDING';
+  if(S.dossiers.length === 0){
+    el.innerHTML = `<div class="dossier-empty">◉ NO ACTIVE INCIDENTS<br>Awaiting acoustic anomaly detection...<br><span style="color:var(--cyan);font-size:9px">Incidents appear here automatically when sensors trigger</span></div>`;
+    return;
+  }
+  el.innerHTML = S.dossiers.map(d => {
+    const status = d.escalated ? 'escalated' : d.verified ? 'confirmed' : 'unverified';
+    const statusLabel = d.escalated ? 'ESCALATED' : d.verified ? 'CONFIRMED THREAT' : 'UNVERIFIED ANOMALY';
+    const nodeSlots = ['📹 TRAFFIC CAM','💬 SOCIAL NODE'];
+    const linkedHtml = nodeSlots.map(slot => {
+      const [icon, ...rest] = slot.split(' ');
+      const type = rest.join(' ');
+      const linked = d.linkedNodes.find(n => n.type === type);
+      return `<div class="linked-node ${linked?'active':''}">${icon} ${type} ${linked?'✓':'—'}</div>`;
+    }).join('');
+    const progress = Math.min(100, (d.linkedNodes.length / 2) * 100);
+    const progressCls = progress >= 100 ? 'complete' : '';
+    const btnCls = d.escalated ? 'done' : d.verified ? 'unlocked' : '';
+    const btnTxt = d.escalated ? '✓ ESCALATED TO C2 CHANNEL' : d.verified ? '🚨 ESCALATE TO ENCRYPTED POLICE CHANNEL' : '🔒 VERIFY TO UNLOCK ESCALATION';
+    return `<div class="dossier-item ${status}">
+      <div class="dossier-header">
+        <span class="dossier-type ${status}">${statusLabel}</span>
+        <span style="font-family:var(--font-mono);font-size:9px;color:var(--dim)">${ft(d.event.t)}</span>
+      </div>
+      <div class="dossier-meta">
+        TYPE: <span style="color:${d.event.threat.color}">${d.event.threat.label}</span> &nbsp;|&nbsp;
+        LOC: <span>${d.event.loc}</span> &nbsp;|&nbsp;
+        ${d.event.db}dB &nbsp;|&nbsp; CONF: ${d.event.conf}%
+      </div>
+      <div class="linked-nodes">${linkedHtml}</div>
+      <div class="verify-progress">
+        <div class="vp-label">${d.linkedNodes.length}/2 NODES</div>
+        <div class="vp-bar"><div class="vp-fill ${progressCls}" style="width:${progress}%"></div></div>
+      </div>
+      <button class="escalate-btn ${btnCls}" onclick="escalateThreat('${d.id}')">${btnTxt}</button>
+    </div>`;
+  }).join('');
+}
+
+// ── CIVILIAN GEOFENCING ───────────────────────────────
+let selectedAdvisory = null;
+let pendingGeo = null; // { center, radius, circle }
+
+function toggleGeoDraw(){
+  S.geoDrawing = !S.geoDrawing;
+  const btn = document.getElementById('geo-draw-btn');
+  btn.classList.toggle('active', S.geoDrawing);
+  if(S.geoDrawing){
+    document.getElementById('map').style.cursor = 'crosshair';
+    showToast('📍 Geofence mode ON — Click on the map to set center','#ffaa00');
+  } else {
+    document.getElementById('map').style.cursor = '';
+  }
+}
+
+function onGeoMouseDown(e){
+  if(!S.geoDrawing) return;
+  e.originalEvent.preventDefault();
+  map.dragging.disable();
+  S.geoCenter = e.latlng;
+  S.geoCircle = L.circle(e.latlng, { radius: 10, color:'#ffaa00', fillColor:'#ffaa00', fillOpacity:0.15, weight:2, dashArray:'8,6' }).addTo(map);
+}
+
+function onGeoMouseMove(e){
+  if(!S.geoDrawing || !S.geoCenter || !S.geoCircle) return;
+  const radius = S.geoCenter.distanceTo(e.latlng);
+  S.geoCircle.setRadius(Math.max(50, radius));
+}
+
+function onGeoMouseUp(e){
+  if(!S.geoDrawing || !S.geoCenter || !S.geoCircle) return;
+  map.dragging.enable();
+  const radius = S.geoCenter.distanceTo(e.latlng);
+  const finalRadius = Math.max(100, radius);
+  S.geoCircle.setRadius(finalRadius);
+  // Store pending geofence
+  pendingGeo = { center: S.geoCenter, radius: finalRadius, circle: S.geoCircle };
+  // Show broadcast modal
+  const radiusKm = (finalRadius/1000).toFixed(2);
+  const areaSqKm = (Math.PI * Math.pow(finalRadius/1000,2)).toFixed(3);
+  const estPop = Math.round(areaSqKm * 5200); // ~5200 people/km² (NYC-like density)
+  document.getElementById('bm-radius').textContent = `${Math.round(finalRadius)}m (${radiusKm} km)`;
+  document.getElementById('bm-pop').textContent = `~${estPop.toLocaleString()} estimated`;
+  document.getElementById('bm-coords').textContent = `${S.geoCenter.lat.toFixed(4)}, ${S.geoCenter.lng.toFixed(4)}`;
+  document.getElementById('broadcast-modal').classList.add('show');
+  selectedAdvisory = null;
+  document.querySelectorAll('.bm-opt').forEach(o => o.classList.remove('selected'));
+  // Reset drawing state
+  S.geoCenter = null; S.geoCircle = null;
+  S.geoDrawing = false;
+  document.getElementById('geo-draw-btn').classList.remove('active');
+  document.getElementById('map').style.cursor = '';
+}
+
+function selectAdvisory(el, type){
+  document.querySelectorAll('.bm-opt').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedAdvisory = type;
+}
+
+function sendBroadcast(){
+  if(!selectedAdvisory || !pendingGeo){
+    showToast('⚠ Select an advisory type first','#ffaa00');
+    return;
+  }
+  // Style the circle based on advisory
+  const colors = { shelter:'#ffaa00', reroute:'#00d4ff', evacuate:'#ff3344' };
+  const labels = { shelter:'SHELTER IN PLACE', reroute:'REROUTE TRAFFIC', evacuate:'EVACUATION ALERT' };
+  const c = colors[selectedAdvisory];
+  pendingGeo.circle.setStyle({ color:c, fillColor:c, fillOpacity:0.12 });
+  // Calculate stats
+  const areaSqKm = Math.PI * Math.pow(pendingGeo.radius/1000,2);
+  const estPop = Math.round(areaSqKm * 5200);
+  S.totalAlerted += estPop;
+  S.totalBroadcasts++;
+  S.geofences.push({
+    type: selectedAdvisory,
+    label: labels[selectedAdvisory],
+    center: pendingGeo.center,
+    radius: pendingGeo.radius,
+    circle: pendingGeo.circle,
+    pop: estPop,
+    time: new Date(),
+  });
+  // Update UI
+  document.getElementById('geo-zones').textContent = S.geofences.length;
+  document.getElementById('geo-alerted').textContent = S.totalAlerted.toLocaleString();
+  document.getElementById('geo-broadcasts').textContent = S.totalBroadcasts;
+  renderGeoLog();
+  // Close modal
+  document.getElementById('broadcast-modal').classList.remove('show');
+  showToast(`📡 ${labels[selectedAdvisory]} broadcast to ~${estPop.toLocaleString()} civilians`, c);
+  pendingGeo = null;
+  selectedAdvisory = null;
+}
+
+function cancelBroadcast(){
+  if(pendingGeo && pendingGeo.circle){
+    try{ map.removeLayer(pendingGeo.circle); }catch(e){}
+  }
+  pendingGeo = null;
+  selectedAdvisory = null;
+  document.getElementById('broadcast-modal').classList.remove('show');
+}
+
+function clearAllGeofences(){
+  S.geofences.forEach(g => { try{map.removeLayer(g.circle)}catch(e){} });
+  S.geofences = [];
+  document.getElementById('geo-zones').textContent = '0';
+  renderGeoLog();
+  showToast('🗑 All geofence zones cleared','#00d4ff');
+}
+
+function renderGeoLog(){
+  const el = document.getElementById('geo-log');
+  if(S.geofences.length === 0){
+    el.innerHTML = '<div style="font-family:var(--font-mono);font-size:10px;color:var(--dim);text-align:center;padding:16px 0">No broadcasts dispatched yet.</div>';
+    return;
+  }
+  el.innerHTML = S.geofences.slice().reverse().map(g => {
+    const tagCls = g.type;
+    return `<div class="geo-entry">
+      <span class="geo-tag ${tagCls}">${g.label}</span>
+      <span style="color:var(--white);flex:1">${Math.round(g.radius)}m radius — ~${g.pop.toLocaleString()} civilians</span>
+      <span style="color:var(--dim)">${ft(g.time)}</span>
+    </div>`;
+  }).join('');
+}
+
+// ── GLOBAL STATS ───────────────────────────────────────
+function updateGlobalStats(){
+  document.getElementById('s-incidents').textContent = S.incidents;
+  document.getElementById('hdr-alerts').textContent = `🚨 ${S.alerts} ALERTS`;
+  document.getElementById('abadge').textContent = S.alerts;
+}
+
+// ── TOAST ──────────────────────────────────────────────
+function showToast(msg, color='#00ff88'){
+  const old = document.querySelector('.toast');
+  if(old) old.remove();
+  const t = document.createElement('div');
+  t.className='toast';
+  t.style.cssText = `border-color:${color};color:${color};box-shadow:0 0 20px ${color}44`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{ try{t.remove()}catch(e){} }, 3100);
+}
+
+// ── HELPERS ────────────────────────────────────────────
+function ft(d){ return d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}); }
+
+// ── SIMULATION ENGINE ──────────────────────────────────
+function startSim(){
+  function schedA(){
+    const d = 28000+Math.random()*28000;
+    setTimeout(()=>{ genAcoustic(); schedA(); }, d);
+  }
+  function schedAcc(){
+    const d = 42000+Math.random()*40000;
+    setTimeout(()=>{ genAccident(); schedAcc(); }, d);
+  }
+  // Bootstrap events so dashboard looks alive immediately
+  setTimeout(()=>genAcoustic(), 7000);
+  setTimeout(()=>genAccident(), 13000);
+  setTimeout(()=>genAcoustic(), 22000);
+  setTimeout(()=>genAccident(), 38000);
+
+  schedA();
+  schedAcc();
+}
+
+// ── LOGIN LOGIC ────────────────────────────────────────
+function attemptLogin() {
+  const u = document.getElementById('login-user').value.toLowerCase().trim();
+  const p = document.getElementById('login-pass').value;
+  const err = document.getElementById('login-err');
+  
+  if (u === 'admin' && p === 'admin') {
+    err.style.display = 'none';
+    document.getElementById('login-portal').style.display = 'none';
+    document.getElementById('nav-help').style.display = 'flex';
+  } else if (u === 'user' && p === 'password') {
+    err.style.display = 'none';
+    document.getElementById('login-portal').style.display = 'none';
+    document.getElementById('nav-help').style.display = 'none';
+  } else {
+    err.style.display = 'block';
+  }
+}
+
+// ── INIT ───────────────────────────────────────────────
+window.addEventListener('load',()=>{
+  // Inject keyframe animations for map markers
+  const s = document.createElement('style');
+  s.textContent = `
+    @keyframes mring{0%{transform:scale(.4);opacity:1}100%{transform:scale(3);opacity:0}}
+  `;
+  document.head.appendChild(s);
+
+  initMap();
+  initCharts();
+  renderProjects();
+  renderNews();
+  renderTicker();
+  updateGlobalStats();
+  updCredits();
+  startSim();
+});
+</script>
+</body>
+</html>
